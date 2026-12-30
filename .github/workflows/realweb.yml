@@ -34,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force staging/BepInEx/plugins/RealWeb, dist | Out-Null
-          Copy-Item mods/RealWeb/Plugin/bin/Release/netstandard2.0/PacketFord.RealWeb.dll staging/BepInEx/plugins/RealWeb/
+          Copy-Item mods/RealWeb/Plugin/bin/Release/netstandard2.1/PacketFord.RealWeb.dll staging/BepInEx/plugins/RealWeb/
           Copy-Item mods/RealWeb/INSTALL.md,mods/RealWeb/CHANGELOG.md,mods/RealWeb/THIRD_PARTY.md staging/
           # Include hidden .playwright driver directory and browser runtime.
           $zip = Join-Path (Resolve-Path dist).Path 'PacketFord-RealWeb-v0.1.0-Build1-Experimental-win-x64.zip'
