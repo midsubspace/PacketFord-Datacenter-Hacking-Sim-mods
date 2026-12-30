@@ -1,0 +1,21 @@
+# Build artifacts and local tooling
+**/bin/
+**/obj/
+**/.vs/
+*.user
+*.suo
+*.log
+*.zip
+*.7z
+*.rar
+
+# Do not commit proprietary game files, extracted game assemblies, or assets.
+Game_Data/
+Managed/
+*_Data/
+*.assets
+*.bundle
+*.unity3d
+*.pck
+*.dll
+!**/lib/README.md
