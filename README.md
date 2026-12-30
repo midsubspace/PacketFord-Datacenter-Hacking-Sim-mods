@@ -6,7 +6,7 @@ Community mod development repository for **PacketFord: Datacenter & Hacking Sim*
 
 | Project | Goal | Status |
 | --- | --- | --- |
-| [RealWeb](mods/RealWeb/README.md) | A real web browser accessible from the in-game computer | 0.1.0 Build 1 Experimental — game test pending |
+| [RealWeb](mods/RealWeb/README.md) | A real web browser accessible from the in-game computer | 0.1.1 Build 2 Experimental — performance retest pending |
 
 ## Repository layout
 

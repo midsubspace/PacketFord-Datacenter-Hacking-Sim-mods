@@ -1,4 +1,6 @@
-# RealWeb Build 1 design
+# RealWeb design — Build 2 performance update
+
+Build 1 details below are retained as historical integration evidence. Build 2 replaces frame polling and transfer, not the HexOS hooks.
 
 ## Inspected build
 User-provided Managed ZIP; `TheHacking.Runtime.dll` SHA-256:
@@ -22,3 +24,12 @@ Chromium is driven by Microsoft Playwright in a separate self-contained .NET Win
 
 ## Verification / gaps
 Static signatures verified; runtime hook order, game UI event propagation, DPI, keyboard shortcuts, focus, layout, sandbox behavior, performance and multiplayer remain unverified. CI builds and tests the helper separately, not Unity/game execution. An update may change private APIs. Multiple simultaneous HexOS controllers sharing the same profile are not supported. Restart delays relaunch to allow profile cleanup. Browser not suitable for DRM, streaming or sensitive logins at this stage. No stable label.
+
+## Build 2 stream architecture
+- Playwright CDP Page.startScreencast (JPEG) and Page.screencastFrame events; acknowledge every frame, including drops. No repeated screenshot requests or per-frame title RPC.
+- CDP itself still emits Base64; decode only accepted frames in the helper. The helper-to-Unity transfer is binary: one byte kind, little-endian int32 payload length, UTF-8 control or JPEG payload. Shared Wire.cs verifies packet bounds. Build 1 and 2 must not be mixed.
+- Stdio output worker with bounded text messages and exactly one latest-frame slot; Unity background reader similarly overwrites a single frame reference. Unity decodes at most one frame per Update. No idle static-image polling.
+- Eco 15 / 640x400 / quality 48; Balanced 30 / 960x600 / quality 60; Smooth 45 / 1280x800 / quality 70. Cap is approximate (not a gameplay benchmark); actual stream cadence depends on Chromium/compositor, page changes and Unity FPS. Viewport scales down preserving aspect ratio where possible. Lower viewport dimensions can alter page layout. Resize changes debounced 220ms.
+- Pointer positions normalized to current viewport; hover events coalesced, wheel uses current mouse location; native input remains unchanged. Navigation waits for Commit and title/location events are separate from capture.
+- Pause screencast when hidden; retain page/profile. Browser may still perform network/background work. Game thread still decodes JPEG and uploads textures; no claim of zero-copy, GPU shared textures or 30 FPS achieved in-game.
+- Smoke test exercises real Chromium animation, at least three frames, input, binary packet round trip, stop and resized resume. Live game retest must measure perceived responsiveness, game FPS and click/scroll/resize alignment.

@@ -1,14 +1,17 @@
 # PacketFord RealWeb
-**v0.1.0 Build 1 Experimental — source prototype; live game testing required.**
+**v0.1.1 Build 2 Experimental — performance update; live game retest required.**
 
-RealWeb is a separate native HexOS application that renders real Chromium web pages into the in-game window. Compass is not replaced or patched. Browser traffic is real host-machine traffic, not part of PacketFord's simulated internet.
+Build 1 was confirmed working inside PacketFord by the user, but browsing was very slow and laggy. Build 2 replaces screenshot polling with a continuous Chromium screencast, binary transport and newest-frame-only buffering. No proprietary game files are distributed.
 
-## Build 1 scope
-- Native app registration, start-menu entry, pinned taskbar button and desktop icon.
-- Single real Chromium page with HTTP/S address/search, back, forward, refresh, home, clickable links, scrolling and basic keyboard input.
-- Persistent isolated browser profile; helper process runs only after opening the app.
-- Windows x64 only; BepInEx 5 Mono required. No paid assets or game assemblies used by CI.
+## Performance presets
+| Preset | Target update cap | Maximum browser viewport | JPEG quality |
+|---|---:|---:|---:|
+| Eco | 15 FPS | 640×400 | 48 |
+| Balanced (default) | 30 FPS | 960×600 | 60 |
+| Smooth | 45 FPS | 1280×800 | 70 |
+
+The browser sends frames when content changes, not constantly on static pages. The status bar reports decoded updates/s, not the game's FPS. Targets are approximate, not measured gameplay performance. Try Eco first if the game still stutters. Reduced viewport resolution can change responsive website layout. Browser frames still require JPEG decoding on Unity's main thread.
+
+RealWeb remains a single Chromium page in the native HexOS window; HTTP/S address/search, navigation, links, scroll and keyboard remain supported. Compass is unchanged. Existing separate browser profile is retained. Hidden windows stop screencast delivery. Video/audio/DRM, tabs, downloads, popups, IME and sensitive sign-in are not validated.
 
 [Install / rollback](INSTALL.md) · [Design and API evidence](DESIGN.md) · [Changelog](CHANGELOG.md) · [AI handoff](AI_HANDOFF.md) · [CI builds](https://github.com/midsubspace/PacketFord-Datacenter-Hacking-Sim-mods/actions/workflows/realweb.yml)
-
-This is not yet a verified in-game browser. Video, audio, downloads, popups/new tabs, IME, clipboard, DRM and account sign-in are not supported or validated. Browser screenshots are limited to roughly six per second; no external browser window is intended. Use trusted sites only and avoid entering sensitive data until the prototype is tested.

@@ -19,9 +19,17 @@ namespace PacketFord.RealWeb
         private readonly Texture2D texture;
         private readonly ManualLogSource log;
         private BrowserProcess host;
-        private float nextFrame, nextMove, restartAfter;
-        private bool framePending, editing, failed, wasVisible, pointerDown;
-        private int width = 960, height = 540, frameWidth = 960, frameHeight = 540;
+        private float nextMove, restartAfter, resizeAfter, nextStats;
+        private bool ready, streaming;
+        private int mode = 1, proposedWidth, proposedHeight, streamWidth, streamHeight, displayed;
+        private string pageTitle = "RealWeb";
+        private Button qualityButton;
+        private static readonly int[] Fps = { 15, 30, 45 };
+        private static readonly int[] MaxWidth = { 640, 960, 1280 };
+        private static readonly int[] MaxHeight = { 400, 600, 800 };
+        private static readonly int[] JpegQuality = { 48, 60, 70 };
+        private static readonly string[] ModeName = { "Eco", "Balanced", "Smooth" };
+        private bool editing, failed, wasVisible, pointerDown;
         private int grabbedPointer;
         private static readonly Color Dark = new Color(.10f, .13f, .18f);
         private static readonly Color Light = new Color(.88f, .92f, .97f);
@@ -54,6 +62,13 @@ namespace PacketFord.RealWeb
                 if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) { Navigate(address.value); image.Focus(); e.StopPropagation(); e.PreventDefault(); }
             });
             Add("Go", () => { Navigate(address.value); image.Focus(); });
+            qualityButton = Add("Balanced", () =>
+            {
+                mode = (mode + 1) % Fps.Length;
+                qualityButton.text = ModeName[mode];
+                streamWidth = 0; resizeAfter = Time.unscaledTime + .15f;
+            });
+            qualityButton.tooltip = "Change rendering quality: Eco 15, Balanced 30, Smooth 45 FPS caps";
             Add("Restart", Restart);
             texture = new Texture2D(2, 2, TextureFormat.RGB24, false);
             image = new Image { image = texture, scaleMode = ScaleMode.StretchToFill, focusable = true, pickingMode = PickingMode.Position };
@@ -75,10 +90,11 @@ namespace PacketFord.RealWeb
                 e.StopPropagation();
             });
             image.RegisterCallback<PointerCaptureOutEvent>(_ => { if (pointerDown) { pointerDown = false; Send("release"); } });
-            image.RegisterCallback<PointerMoveEvent>(e => { if (pointerDown && Time.unscaledTime >= nextMove) { nextMove = Time.unscaledTime + .04f; SendPoint("move", e.localPosition.x, e.localPosition.y); } });
+            image.RegisterCallback<PointerMoveEvent>(e => { if (Time.unscaledTime >= nextMove) { nextMove = Time.unscaledTime + .025f; SendPoint("move", e.localPosition.x, e.localPosition.y); } });
             image.RegisterCallback<WheelEvent>(e =>
             {
-                Send("wheel\t" + ((int)(e.delta.x * 35)) + "\t" + ((int)(e.delta.y * 35)));
+                var pos = image.WorldToLocal(e.mousePosition);
+                SendPoint("wheel", pos.x, pos.y, ((int)(e.delta.x * 35)) + "\t" + ((int)(e.delta.y * 35)));
                 e.StopPropagation(); e.PreventDefault();
             });
             image.RegisterCallback<KeyDownEvent>(OnKey);
@@ -128,8 +144,8 @@ namespace PacketFord.RealWeb
 
         private void SendPoint(string op, float x, float y, string extra = "")
         {
-            var px = Mathf.Clamp((int)(x / Mathf.Max(1, image.resolvedStyle.width) * frameWidth), 0, frameWidth - 1);
-            var py = Mathf.Clamp((int)(y / Mathf.Max(1, image.resolvedStyle.height) * frameHeight), 0, frameHeight - 1);
+            var px = Mathf.Clamp((int)(x / Mathf.Max(1, image.resolvedStyle.width) * 10000), 0, 9999);
+            var py = Mathf.Clamp((int)(y / Mathf.Max(1, image.resolvedStyle.height) * 10000), 0, 9999);
             Send(op + "\t" + px + "\t" + py + (extra.Length > 0 ? "\t" + extra : ""));
         }
 
@@ -144,11 +160,11 @@ namespace PacketFord.RealWeb
             Send("nav\t" + BrowserProcess.Encode(uri.AbsoluteUri));
         }
 
-        private void Send(string command) { if (host != null && !host.Send(command)) status.text = "Browser busy or disconnected."; }
+        private void Send(string command) { if (host != null && ready && !host.Send(command)) status.text = "Browser busy or disconnected."; }
 
         private void Restart()
         {
-            host?.Dispose(); host = null; framePending = false; failed = false; restartAfter = Time.unscaledTime + 7f;
+            host?.Dispose(); host = null; ready = streaming = false; streamWidth = 0; failed = false; restartAfter = Time.unscaledTime + 7f;
             status.text = "Restarting browser…";
         }
 
@@ -160,40 +176,63 @@ namespace PacketFord.RealWeb
                 var visible = (bool)AccessTools.Property(Window.GetType(), "IsVisible").GetValue(Window, null)
                     && (bool)AccessTools.Property(Controller.GetType(), "IsDesktopVisible").GetValue(Controller, null);
                 if (!visible && wasVisible && pointerDown) { Send("release"); pointerDown = false; if (image.HasPointerCapture(grabbedPointer)) image.ReleasePointer(grabbedPointer); }
+                if (!visible && wasVisible && host != null && ready)
+                {
+                    host.Send("pause"); host.ClearFrame(); streaming = false; streamWidth = 0;
+                }
                 wasVisible = visible;
                 if (visible && host == null && !failed && Time.unscaledTime >= restartAfter)
                 {
-                    try { host = new BrowserProcess(log); status.text = "Starting Chromium…"; }
+                    try { host = new BrowserProcess(log); status.text = "Starting Chromium…"; ready = streaming = false; streamWidth = 0; }
                     catch (Exception e) { failed = true; status.text = "Browser startup failed: " + e.Message; log.LogError(e); }
                 }
                 if (host == null) return;
                 while (host.TryRead(out var line))
                 {
                     var part = line.Split('\t');
-                    if (part[0] == "frame" && part.Length == 5)
-                    {
-                        framePending = false;
-                        if (texture.LoadImage(Convert.FromBase64String(part[4])))
-                        {
-                            frameWidth = texture.width; frameHeight = texture.height; image.MarkDirtyRepaint();
-                        }
-                        if (!editing) address.SetValueWithoutNotify(BrowserProcess.Decode(part[1]));
-                        status.text = BrowserProcess.Decode(part[2]);
-                    }
-                    else if (part[0] == "error") { framePending = false; status.text = BrowserProcess.Decode(part[1]); }
-                    else if (part[0] == "ready") { status.text = "Chromium ready"; }
+                    if (part[0] == "ready" && part.Length == 2 && part[1] == "2")
+                    { ready = true; status.text = "Chromium ready"; }
+                    else if (part[0] == "location" && part.Length == 2)
+                    { if (!editing) address.SetValueWithoutNotify(BrowserProcess.Decode(part[1])); }
+                    else if (part[0] == "title" && part.Length == 2) pageTitle = BrowserProcess.Decode(part[1]);
+                    else if (part[0] == "streaming") { streaming = true; status.text = "Rendering…"; }
+                    else if (part[0] == "paused") streaming = false;
+                    else if (part[0] == "error" && part.Length == 2) status.text = BrowserProcess.Decode(part[1]);
                 }
-                if (!host.Alive) { status.text = "Browser disconnected. Use Restart."; failed = true; host.Dispose(); host = null; framePending = false; return; }
-                if (!visible || framePending || Time.unscaledTime < nextFrame) return;
-                width = Mathf.Clamp(Mathf.RoundToInt(image.resolvedStyle.width), 320, 1600);
-                height = Mathf.Clamp(Mathf.RoundToInt(image.resolvedStyle.height), 200, 1000);
-                nextFrame = Time.unscaledTime + .16f;
-                framePending = host.Send("frame\t" + width + "\t" + height);
+                if (!host.Alive)
+                {
+                    status.text = "Browser disconnected. Use Restart and check that both Build 2 components were installed.";
+                    failed = true; host.Dispose(); host = null; ready = streaming = false; return;
+                }
+                if (!visible || !ready) { host.ClearFrame(); return; }
+                var now = Time.unscaledTime;
+                var actualWidth = image.resolvedStyle.width;
+                var actualHeight = image.resolvedStyle.height;
+                if (float.IsNaN(actualWidth) || float.IsNaN(actualHeight) || actualWidth < 20 || actualHeight < 20) return;
+                var scale = Mathf.Min(1f, Mathf.Min(MaxWidth[mode] / actualWidth, MaxHeight[mode] / actualHeight));
+                var w = Mathf.Clamp(Mathf.RoundToInt(actualWidth * scale), 320, 1600);
+                var h = Mathf.Clamp(Mathf.RoundToInt(actualHeight * scale), 200, 1000);
+                // Debounce window resizing so we don't repeatedly restart CDP streaming.
+                if (Math.Abs(w - proposedWidth) > 4 || Math.Abs(h - proposedHeight) > 4)
+                { proposedWidth = w; proposedHeight = h; resizeAfter = now + .22f; }
+                if (now >= resizeAfter && (streamWidth != proposedWidth || streamHeight != proposedHeight))
+                {
+                    if (host.Send("stream\t" + proposedWidth + "\t" + proposedHeight + "\t" + Fps[mode] + "\t" + JpegQuality[mode]))
+                    { streamWidth = proposedWidth; streamHeight = proposedHeight; host.ClearFrame(); }
+                }
+                // CDP caps delivery; consume at most one latest frame per Unity Update.
+                var frame = host.TakeFrame();
+                if (frame != null && texture.LoadImage(frame)) { image.MarkDirtyRepaint(); displayed++; }
+                if (now >= nextStats && streaming)
+                {
+                    status.text = pageTitle + " | " + ModeName[mode] + " · " + displayed + " updates/s";
+                    displayed = 0; nextStats = now + 1f;
+                }
             }
             catch (Exception e)
             {
                 status.text = "RealWeb error: " + e.Message;
-                log.LogWarning(e); failed = true; host?.Dispose(); host = null; framePending = false;
+                log.LogWarning(e); failed = true; host?.Dispose(); host = null; ready = streaming = false;
             }
         }
 

@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace PacketFord.RealWeb
 {
-    [BepInPlugin("com.midsubspace.packetford.realweb", "PacketFord RealWeb", "0.1.0")]
+    [BepInPlugin("com.midsubspace.packetford.realweb", "PacketFord RealWeb", "0.1.1")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static Plugin Instance;
@@ -36,7 +36,7 @@ namespace PacketFord.RealWeb
                 harmony.Patch(RequireMethod(controller, "Start"), postfix: new HarmonyMethod(typeof(Plugin), nameof(StartPostfix)));
                 harmony.Patch(RequireMethod(controller, "OnAnyKeyDown", typeof(KeyDownEvent)), prefix: new HarmonyMethod(typeof(Plugin), nameof(KeyPrefix)));
                 harmony.Patch(RequireMethod(controller, "OnDestroy"), prefix: new HarmonyMethod(typeof(Plugin), nameof(DestroyPrefix)));
-                Logger.LogInfo("RealWeb 0.1.0 Build 1 Experimental: native HexOS hooks installed.");
+                Logger.LogInfo("RealWeb 0.1.1 Build 2 Experimental: native HexOS hooks installed.");
             }
             catch (Exception e)
             {

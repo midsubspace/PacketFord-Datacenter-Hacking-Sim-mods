@@ -37,7 +37,7 @@ jobs:
           Copy-Item mods/RealWeb/Plugin/bin/Release/netstandard2.1/PacketFord.RealWeb.dll staging/BepInEx/plugins/RealWeb/
           Copy-Item mods/RealWeb/INSTALL.md,mods/RealWeb/CHANGELOG.md,mods/RealWeb/THIRD_PARTY.md staging/
           # Include hidden .playwright driver directory and browser runtime.
-          $zip = Join-Path (Resolve-Path dist).Path 'PacketFord-RealWeb-v0.1.0-Build1-Experimental-win-x64.zip'
+          $zip = Join-Path (Resolve-Path dist).Path 'PacketFord-RealWeb-v0.1.1-Build2-Experimental-win-x64.zip'
           [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path staging).Path, $zip)
           $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
           try {
@@ -50,7 +50,7 @@ jobs:
           Get-FileHash dist/*.zip,dist/*.dll -Algorithm SHA256 | Format-Table -AutoSize | Out-String | Set-Content dist/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: PacketFord-RealWeb-v0.1.0-Build1-Experimental-win-x64
+          name: PacketFord-RealWeb-v0.1.1-Build2-Experimental-win-x64
           path: dist/
           if-no-files-found: error
           retention-days: 30
