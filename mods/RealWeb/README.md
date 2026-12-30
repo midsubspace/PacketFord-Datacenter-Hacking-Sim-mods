@@ -1,19 +1,14 @@
-# RealWeb (proposed)
+# PacketFord RealWeb
+**v0.1.0 Build 1 Experimental — source prototype; live game testing required.**
 
-**Status:** Research / planned. No installable build exists yet.
+RealWeb is a separate native HexOS application that renders real Chromium web pages into the in-game window. Compass is not replaced or patched. Browser traffic is real host-machine traffic, not part of PacketFord's simulated internet.
 
-Goal: add an optional, real web browser application inside the in-game desktop of PacketFord: Datacenter & Hacking Sim, without replacing the existing simulated Compass browser.
+## Build 1 scope
+- Native app registration, start-menu entry, pinned taskbar button and desktop icon.
+- Single real Chromium page with HTTP/S address/search, back, forward, refresh, home, clickable links, scrolling and basic keyboard input.
+- Persistent isolated browser profile; helper process runs only after opening the app.
+- Windows x64 only; BepInEx 5 Mono required. No paid assets or game assemblies used by CI.
 
-## Proposed milestones
+[Install / rollback](INSTALL.md) · [Design and API evidence](DESIGN.md) · [Changelog](CHANGELOG.md) · [AI handoff](AI_HANDOFF.md) · [CI builds](https://github.com/midsubspace/PacketFord-Datacenter-Hacking-Sim-mods/actions/workflows/realweb.yml)
 
-- Research the game's app registration, desktop icon, window/taskbar management and input routing APIs.
-- Establish loader/framework compatibility and create a safe, reversible integration prototype.
-- Evaluate real embedded rendering (Chromium off-screen or an alternative) and its packaging, licensing, security, GPU and input constraints.
-- Integrate address entry, navigation, links, scrolling and keyboard focus.
-- Consider tabs, bookmarks, persistent data, audio and downloads only after basic navigation is proven.
-
-## Important unknowns
-
-The provided screenshot shows a desktop and simulated browser, but does not establish a public plugin registration API or confirm that Chromium can render inside this game. The correct mod loader, Unity build configuration, browser engine and rendering integration need verification. Complex sites, video, protected content and account sign-in are not guaranteed.
-
-See [design notes](DESIGN.md) and [changelog](CHANGELOG.md).
+This is not yet a verified in-game browser. Video, audio, downloads, popups/new tabs, IME, clipboard, DRM and account sign-in are not supported or validated. Browser screenshots are limited to roughly six per second; no external browser window is intended. Use trusted sites only and avoid entering sensitive data until the prototype is tested.

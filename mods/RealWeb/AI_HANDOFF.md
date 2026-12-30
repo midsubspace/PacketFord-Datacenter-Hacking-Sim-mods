@@ -1,0 +1,7 @@
+# AI handoff — RealWeb 0.1.0 Build 1 Experimental
+
+Repository: midsubspace/PacketFord-Datacenter-Hacking-Sim-mods. Keep mods independent in mods/<Name>. Never commit the user's Managed archive, proprietary game assemblies or assets. Use reflection and public reference packages for CI. See DESIGN.md for inspected method signatures/hash. The user wants every build in GitHub and Actions compilation.
+
+Source: Plugin/Plugin.cs (Harmony lifecycle), BrowserView.cs (UI, input, frame decode), BrowserProcess.cs (stdio), Host/Program.cs (Playwright, Chromium). Workflow: .github/workflows/realweb.yml. Browser helper is outside plugins so BepInEx will not scan modern .NET dependencies. Build artifact includes the full helper and bundled Chromium, not BepInEx itself.
+
+Test order: successful Actions run with Chromium smoke and ZIP manifest; BepInEx injection; native app icon/taskbar/start menu; navigate example.com; link click / typed search / scroll; back/forward/refresh; resize/minimize/show-desktop; verify Compass unchanged; close and restart; exit game and verify helper exits; then network session if desired. Capture logs, screenshot and game build info. Treat build status and live test status as distinct. Never call stable until user confirms live testing. Next priorities: focus/capture and profile lifecycle issues, then tab/popup support, history, bookmarks, video/audio. Do not claim DRM/sign-in compatibility.

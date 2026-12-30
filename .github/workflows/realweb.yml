@@ -1,0 +1,57 @@
+name: RealWeb Windows Build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mods/RealWeb/**'
+      - '.github/workflows/realweb.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Compile mod DLL
+        run: dotnet build mods/RealWeb/Plugin/RealWeb.csproj -c Release
+      - name: Publish Chromium helper (Windows x64)
+        run: dotnet publish mods/RealWeb/Host/RealWebHost.csproj -c Release -r win-x64 --self-contained true -o staging/BepInEx/RealWebHost
+      - name: Install bundled Chromium headless shell
+        shell: pwsh
+        run: |
+          $hostDir = (Resolve-Path staging/BepInEx/RealWebHost).Path
+          $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $hostDir 'browsers'
+          & pwsh -NoProfile -File "$hostDir/playwright.ps1" install chromium --only-shell
+          if ($LASTEXITCODE -ne 0) { throw "Chromium installation failed" }
+          & "$hostDir/RealWebHost.exe" --smoke
+          if ($LASTEXITCODE -ne 0) { throw "Chromium smoke test failed" }
+      - name: Package mod
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force staging/BepInEx/plugins/RealWeb, dist | Out-Null
+          Copy-Item mods/RealWeb/Plugin/bin/Release/netstandard2.0/PacketFord.RealWeb.dll staging/BepInEx/plugins/RealWeb/
+          Copy-Item mods/RealWeb/INSTALL.md,mods/RealWeb/CHANGELOG.md,mods/RealWeb/THIRD_PARTY.md staging/
+          # Include hidden .playwright driver directory and browser runtime.
+          $zip = Join-Path (Resolve-Path dist).Path 'PacketFord-RealWeb-v0.1.0-Build1-Experimental-win-x64.zip'
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path staging).Path, $zip)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            foreach ($required in @('BepInEx/plugins/RealWeb/PacketFord.RealWeb.dll','BepInEx/RealWebHost/RealWebHost.exe')) {
+              if (-not $archive.Entries.Where({ ($_.FullName -replace '\\','/') -eq $required })) { throw "Missing $required" }
+            }
+            if (-not $archive.Entries.Where({ $_.FullName -match 'chrome-headless-shell.exe' })) { throw 'Missing Chromium headless shell' }
+          } finally { $archive.Dispose() }
+          Copy-Item staging/BepInEx/plugins/RealWeb/PacketFord.RealWeb.dll dist/
+          Get-FileHash dist/*.zip,dist/*.dll -Algorithm SHA256 | Format-Table -AutoSize | Out-String | Set-Content dist/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PacketFord-RealWeb-v0.1.0-Build1-Experimental-win-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

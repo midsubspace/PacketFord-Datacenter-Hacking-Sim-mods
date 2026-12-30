@@ -19,3 +19,7 @@ Managed/
 *.pck
 *.dll
 !**/lib/README.md
+
+# CI staging
+staging/
+dist/
